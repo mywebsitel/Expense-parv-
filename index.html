@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense Tracker</title>
+<style>
+  :root {
+    --bg: #14171a;
+    --panel: #1d2226;
+    --line: #2c333a;
+    --text: #eef0f2;
+    --muted: #8d97a1;
+    --plus: #5fcf9a;
+    --minus: #ff7a7a;
+    --gold: #d9b45f;
+    --online: #6cb2ff;
+    --offline: #d9b45f;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.4;
+    padding: 20px 16px 48px;
+  }
+  main { max-width: 520px; margin: 0 auto; }
+  header { position: relative; }
+  h1 { font-size: 1.1rem; font-weight: 600; margin: 0 0 16px; color: var(--muted); }
+  .cur { position: absolute; right: 0; top: -6px; width: auto; padding: 6px; font-size: .85rem; }
+
+  .balance {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px 20px;
+  }
+  .balance .label { color: var(--muted); font-size: .9rem; }
+  .balance .amount { font-size: 2.6rem; font-weight: 700; color: var(--gold); margin: 4px 0 16px; word-break: break-all; }
+  .neg { color: var(--minus) !important; }
+  .split { display: flex; gap: 12px; }
+  .split > div { flex: 1; background: var(--bg); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .split small { color: var(--muted); display: block; }
+  .split b { font-size: 1.1rem; word-break: break-all; }
+  .split .on b { color: var(--online); }
+  .split .off b { color: var(--offline); }
+
+  .addmoney {
+    width: 100%; margin-top: 14px; padding: 13px;
+    background: var(--gold); color: #1a1405; border: 0; border-radius: 10px;
+    font-size: 1rem; font-weight: 700; cursor: pointer;
+  }
+  .addmoney:hover { filter: brightness(1.08); }
+
+  form {
+    margin-top: 18px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 16px; display: grid; gap: 10px;
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row2 button, .tab {
+    padding: 11px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--muted); font-size: 1rem; font-weight: 600; cursor: pointer;
+  }
+  .row2 button.active.plus { background: rgba(95,207,154,.15); border-color: var(--plus); color: var(--plus); }
+  .row2 button.active.minus { background: rgba(255,122,122,.15); border-color: var(--minus); color: var(--minus); }
+  .row2 button.active.online { background: rgba(108,178,255,.15); border-color: var(--online); color: var(--online); }
+  .row2 button.active.offline { background: rgba(217,180,95,.15); border-color: var(--offline); color: var(--offline); }
+  .formlabel { color: var(--muted); font-size: .85rem; margin-bottom: -4px; }
+  input, select {
+    width: 100%; padding: 12px; font-size: 1rem; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .submit {
+    padding: 12px; border: 0; border-radius: 10px; font-size: 1rem; font-weight: 600;
+    background: var(--text); color: var(--bg); cursor: pointer;
+  }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 26px; }
+  .tab.active.online { border-color: var(--online); color: var(--online); background: rgba(108,178,255,.12); }
+  .tab.active.offline { border-color: var(--offline); color: var(--offline); background: rgba(217,180,95,.12); }
+  .sum { display: flex; justify-content: space-between; align-items: center; margin: 12px 2px 10px; font-size: .9rem; color: var(--muted); }
+  .sum b.in { color: var(--plus); }
+  .sum b.out { color: var(--minus); }
+  .clear { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .85rem; text-decoration: underline; }
+
+  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  li {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  }
+  li .info { flex: 1; min-width: 0; }
+  li .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li .date { color: var(--muted); font-size: .8rem; }
+  li .val { font-weight: 700; }
+  li.plus .val { color: var(--plus); }
+  li.minus .val { color: var(--minus); }
+  li .del { background: none; border: 0; color: var(--muted); font-size: 1.3rem; cursor: pointer; padding: 0 4px; }
+  li .del:hover { color: var(--minus); }
+  .empty { color: var(--muted); text-align: center; padding: 24px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Expense Tracker</h1>
+    <select id="cur" class="cur" aria-label="Currency">
+      <option value="₹">₹ INR</option>
+      <option value="$">$ USD</option>
+      <option value="€">€ EUR</option>
+      <option value="£">£ GBP</option>
+    </select>
+  </header>
+
+  <section class="balance">
+    <div class="label">Total money left</div>
+    <div class="amount" id="balance">0.00</div>
+    <div class="split">
+      <div class="on"><small>Online left</small><b id="balOnline">0.00</b></div>
+      <div class="off"><small>Offline left</small><b id="balOffline">0.00</b></div>
+    </div>
+    <button class="addmoney" id="addMoney" type="button">+ Add money</button>
+  </section>
+
+  <form id="form" autocomplete="off">
+    <div class="formlabel">Type</div>
+    <div class="row2">
+      <button type="button" class="plus" id="btnPlus">+ Add</button>
+      <button type="button" class="minus active" id="btnMinus">− Spend</button>
+    </div>
+    <div class="formlabel">Where</div>
+    <div class="row2">
+      <button type="button" class="online active" id="btnOnline">Online</button>
+      <button type="button" class="offline" id="btnOffline">Offline</button>
+    </div>
+    <input id="name" type="text" placeholder="Name (e.g. Lunch)" maxlength="60" required>
+    <input id="amount" type="number" inputmode="decimal" placeholder="Amount" min="0.01" step="0.01" required>
+    <button class="submit" type="submit">Save</button>
+  </form>
+
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab online active" id="tabOnline" role="tab">Online history</button>
+    <button type="button" class="tab offline" id="tabOffline" role="tab">Offline history</button>
+  </div>
+  <div class="sum">
+    <span>Added <b class="in" id="sumIn">0.00</b> · Spent <b class="out" id="sumOut">0.00</b></span>
+    <button class="clear" id="clear" type="button">Clear</button>
+  </div>
+  <ul id="list"></ul>
+</main>
+
+<script>
+(function () {
+  var KEY = "expense-tracker-v2";
+  var OLD_KEY = "expense-tracker-v1";
+  var state = { items: [], cur: "₹" };
+  var type = "minus";   // plus or minus
+  var mode = "online";  // online or offline (for the form)
+  var view = "online";  // which history is showing
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) raw = localStorage.getItem(OLD_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items)) {
+          state = parsed;
+          state.items.forEach(function (i) { if (!i.mode) i.mode = "offline"; });
+        }
+      }
+    } catch (e) {}
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (n) {
+    return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+  var money = function (n) { return (n < 0 ? "−" : "") + state.cur + fmt(Math.abs(n)); };
+
+  function setType(t) {
+    type = t;
+    $("btnPlus").classList.toggle("active", t === "plus");
+    $("btnMinus").classList.toggle("active", t === "minus");
+  }
+  function setMode(m) {
+    mode = m;
+    $("btnOnline").classList.toggle("active", m === "online");
+    $("btnOffline").classList.toggle("active", m === "offline");
+  }
+  function setView(v) {
+    view = v;
+    $("tabOnline").classList.toggle("active", v === "online");
+    $("tabOffline").classList.toggle("active", v === "offline");
+    render();
+  }
+
+  function totals(m) {
+    var inc = 0, exp = 0;
+    state.items.forEach(function (i) {
+      if (m && i.mode !== m) return;
+      if (i.type === "plus") inc += i.amount; else exp += i.amount;
+    });
+    return { inc: inc, exp: exp, bal: inc - exp };
+  }
+
+  function add(name, amount, t, m) {
+    state.items.unshift({
+      id: Date.now() + Math.random(),
+      name: name, amount: amount, type: t, mode: m,
+      date: new Date().toISOString()
+    });
+    save();
+    view = m;
+    $("tabOnline").classList.toggle("active", m === "online");
+    $("tabOffline").classList.toggle("active", m === "offline");
+    render();
+  }
+
+  function render() {
+    var all = totals(null), on = totals("online"), off = totals("offline");
+    var b = $("balance");
+    b.textContent = money(all.bal);
+    b.classList.toggle("neg", all.bal < 0);
+    var bo = $("balOnline"), bf = $("balOffline");
+    bo.textContent = money(on.bal); bo.classList.toggle("neg", on.bal < 0);
+    bf.textContent = money(off.bal); bf.classList.toggle("neg", off.bal < 0);
+    $("cur").value = state.cur;
+
+    var cur = view === "online" ? on : off;
+    $("sumIn").textContent = money(cur.inc);
+    $("sumOut").textContent = money(cur.exp);
+    $("tabOnline").textContent = "Online history";
+    $("tabOffline").textContent = "Offline history";
+
+    var list = $("list");
+    list.innerHTML = "";
+    var items = state.items.filter(function (i) { return i.mode === view; });
+    if (!items.length) {
+      var p = document.createElement("div");
+      p.className = "empty";
+      p.textContent = "No " + view + " entries yet.";
+      list.appendChild(p);
+      return;
+    }
+    items.forEach(function (i) {
+      var li = document.createElement("li");
+      li.className = i.type;
+      var info = document.createElement("div");
+      info.className = "info";
+      var n = document.createElement("div");
+      n.className = "name";
+      n.textContent = i.name;
+      var d = document.createElement("div");
+      d.className = "date";
+      d.textContent = new Date(i.date).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      info.appendChild(n); info.appendChild(d);
+      var v = document.createElement("div");
+      v.className = "val";
+      v.textContent = (i.type === "plus" ? "+" : "−") + state.cur + fmt(i.amount);
+      var x = document.createElement("button");
+      x.className = "del";
+      x.type = "button";
+      x.setAttribute("aria-label", "Delete " + i.name);
+      x.textContent = "×";
+      x.addEventListener("click", function () {
+        state.items = state.items.filter(function (o) { return o.id !== i.id; });
+        save(); render();
+      });
+      li.appendChild(info); li.appendChild(v); li.appendChild(x);
+      list.appendChild(li);
+    });
+  }
+
+  $("btnPlus").addEventListener("click", function () { setType("plus"); });
+  $("btnMinus").addEventListener("click", function () { setType("minus"); });
+  $("btnOnline").addEventListener("click", function () { setMode("online"); });
+  $("btnOffline").addEventListener("click", function () { setMode("offline"); });
+  $("tabOnline").addEventListener("click", function () { setView("online"); });
+  $("tabOffline").addEventListener("click", function () { setView("offline"); });
+
+  $("addMoney").addEventListener("click", function () {
+    setType("plus");
+    if (!$("name").value) $("name").value = "Money added";
+    $("amount").focus();
+    $("form").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  $("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("name").value.trim();
+    var amount = parseFloat($("amount").value);
+    if (!name || !(amount > 0)) return;
+    add(name, amount, type, mode);
+    $("name").value = "";
+    $("amount").value = "";
+    $("name").focus();
+  });
+
+  $("cur").addEventListener("change", function (e) {
+    state.cur = e.target.value; save(); render();
+  });
+
+  var confirmClear = false, t;
+  $("clear").addEventListener("click", function () {
+    var btn = $("clear");
+    if (!confirmClear) {
+      confirmClear = true;
+      btn.textContent = "Tap again to clear " + view;
+      t = setTimeout(function () { confirmClear = false; btn.textContent = "Clear"; }, 3000);
+    } else {
+      clearTimeout(t);
+      confirmClear = false;
+      btn.textContent = "Clear";
+      state.items = state.items.filter(function (i) { return i.mode !== view; });
+      save(); render();
+    }
+  });
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
